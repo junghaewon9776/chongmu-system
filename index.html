@@ -501,6 +501,7 @@ label{display:block;font-size:10px;color:#999;margin-bottom:3px}
 <script src="tabperm.js?v=20261103u"></script>
 <script>var TH_BASE = { c1: "#2563eb", c2: "#1d4ed8", bar: "#2563eb", accent: "#2563eb", label: "🔵 기본 (파란색)", ph: "예: 함께 만드는 법성포, 법성포청년회", sky: false };</script>
 <script src="theme.js?v=20261104e"></script>
+<script src="jokgu.js?v=20261205a"></script>
 <script src="seal.js?v=20261103a"></script>
 
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" onerror="console.warn('XLSX CDN load failed')"></script>
@@ -1500,6 +1501,7 @@ function mkTabs(){
   // ── 운영 ──
   var c3=[];
   ts_push_dash(c3);
+  if(typeof _jgHas==="function" && _jgHas()) c3.unshift({k:"jokgu",l:"⚽ 족구 기록"});
   if(HM("act"))             c3.push({k:"act",l:"활동일지"});
   if(HM("purchase"))        c3.push({k:"pur",l:"물품/구매"});
   if(HM("purchase") || HM("act")) c3.push({k:"gal",l:"갤러리"});
@@ -1665,6 +1667,7 @@ function _tabAllowedByEvt(tab){
     case "bank":                   return _hasModule("fee") || _hasModule("budget");
     case "rental":                 return _hasModule("rental");
     case "files":                  return _hasModule("files");
+    case "jokgu":                  return typeof _jgHas==="function" && _jgHas();
     case "est": case "photo": case "recv": case "easy": return _hasConstMod(tab);
     default:                       return true;
   }
@@ -1689,7 +1692,7 @@ function drawEventBar(){
   var role = (CUR_EVT && CUR_EVT.role) || "viewer";
   var roleLbl = role==="admin"?"관리자":(role==="user"?"사용자":"보기");
   // 모듈 요약
-  var mlabel = {apply:"참가자", budget:"세입세출", purchase:"구매", act:"활동", mem:"인원관리", fee:"💵 회비", rental:"📦 대여자산", files:"📁 자료실", groups:"🏷 조 편성", vehicle:"🚗 행사차량"};
+  var mlabel = {apply:"참가자", budget:"세입세출", purchase:"구매", act:"활동", mem:"인원관리", fee:"💵 회비", rental:"📦 대여자산", files:"📁 자료실", groups:"🏷 조 편성", vehicle:"🚗 행사차량", jokgu:"⚽ 족구"};
   var mods = CUR_EVT ? (typeof CUR_EVT.modules==="string" ? CUR_EVT.modules.split(",") : (CUR_EVT.modules||[])) : [];
   mods = mods.map(function(s){return String(s||"").trim();}).filter(Boolean);
   var modsTxt = mods.length ? mods.map(function(m){return mlabel[m]||m;}).join(" · ") : "(모듈 미설정)";
@@ -6035,6 +6038,7 @@ function draw(){
   else if(CTAB=="bank")el.innerHTML=dBank();
   else if(CTAB=="rental")el.innerHTML=dRental();
   else if(CTAB=="files"){ el.innerHTML=dFiles(); loadFileFolders(); }
+  else if(CTAB=="jokgu") el.innerHTML=dJokgu();
   else if(CTAB=="contract"){ el.innerHTML=dContract(); loadContracts(); }
   else if(CTAB=="quote"){    el.innerHTML=dQuote();    loadQuotes(); }
   else if(CTAB=="forms"){    el.innerHTML=dForms();    loadForms(); }
@@ -23926,7 +23930,7 @@ function _evtMgrHtml(){
 }
 
 // 전역: 행사에서 활성화 가능한 모든 모듈 — 새 모듈 추가 시 여기만 수정
-var ALL_MODS = ["apply","budget","purchase","act","mem","fee","rental","files","groups","vehicle"].concat(typeof CONST_MODS!=="undefined"?CONST_MODS:[]);
+var ALL_MODS = ["apply","budget","purchase","act","mem","fee","rental","files","groups","vehicle","jokgu"].concat(typeof CONST_MODS!=="undefined"?CONST_MODS:[]);
 
 // 행사 추가/수정 팝업
 function saveDriveProxy(){
@@ -24173,6 +24177,7 @@ function popEvtEdit(evtId){
                  + grpBox("👥 회원 관리",        cb("mem","인원관리")    +cb("fee","💵 회비"))
                  + grpBox("📦 조직 공용",        cb("rental","📦 대여자산")+cb("files","📁 자료실"))
                  + grpBox("📍 현장 운영",        cb("groups","🏷 조 편성"))
+                 + grpBox("⚽ 운동 모임",        cb("jokgu","⚽ 족구 기록"))
                  + grpBox("📑 견적·계약 묶음",   cb("est","📑 견적·계약")+cb("photo","📷 현장사진·보고서")+cb("recv","💸 받을 돈")+cb("easy","📱 쉬운 화면"));
   var ssHint = isNew ? '' : '<div class="fr"><label>데이터</label><button type="button" class="btn btn-s" style="background:#10b981;color:#fff" onclick="closePopup();openSheet(\'Mems\')">📊 시트 보기</button></div>';
   var h='<div class="pop-head"><h3>'+(isNew?"➕ 새 행사 추가":"✏️ 행사 수정 — "+esc(e.evtId))+'</h3></div>'
