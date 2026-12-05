@@ -14214,7 +14214,9 @@ var BK_PICK={};   // 증빙 출력용으로 고른 거래 {"통장|거래키":1}
 var BK_XIN="통장간 입금", BK_XOUT="통장간 지출";
 var BK_XFER="통장간 이체", BK_CARRY="이월", BK_FEE="_fee";
 // 청년회 행사 = /main/Bank (청년회 통장 + 회비통장), 다른 행사 = 그 행사 전용 장부 /evtData/{행사}/Bank (따로)
-function _bkMain(){ if(typeof CUR_EVT==="undefined"||!CUR_EVT) return true; var nm=String(CUR_EVT.nm||""), sp=(typeof SYS_PARENT!=="undefined"&&SYS_PARENT)||""; return (!!sp&&nm.indexOf(sp)>=0) || /청년회/.test(nm); }
+// 본회(메인 단체) 행사인지 — 이름에 SYS_PARENT 글자가 들어 있으면 (띄어쓰기 무시: 「해동리친구들」 = 「해동리 친구들」)
+function _isMainNm(nm){ var sp=String((typeof SYS_PARENT!=="undefined"&&SYS_PARENT)||"").replace(/\s+/g,""); return !!sp && String(nm||"").replace(/\s+/g,"").indexOf(sp)>=0; }
+function _bkMain(){ if(typeof CUR_EVT==="undefined"||!CUR_EVT) return true; return _isMainNm(CUR_EVT.nm); }
 function _bkRootPath(){ return _bkMain()?'/main/Bank':'/evtData/'+CUR_EVT.evtId+'/Bank'; }
 function _bkRef(p){ return fbDb.ref(_bkRootPath()+(p?'/'+p:'')); }
 function _bkLoad(){
@@ -14993,7 +14995,7 @@ function _bkEsgOpenDeep(code){
 function _bkEsgApply(o,pop){
   // 링크로 들어온 사람의 마지막 행사가 다른 행사면 → 정산서가 있는 행사(청년회 본회 또는 링크에 담긴 행사)로 먼저 바꿈
   if(pop&&!o._sw&&typeof EVENTS!=="undefined"&&EVENTS.length){
-    var isMain=function(e){ var nm=String((e&&e.nm)||""), sp=(typeof SYS_PARENT!=="undefined"&&SYS_PARENT)||""; return (!!sp&&nm.indexOf(sp)>=0)||/청년회/.test(nm); };
+    var isMain=function(e){ return _isMainNm(e&&e.nm); };
     var tg=o.e?EVENTS.filter(function(e){ return e.evtId===o.e; })[0]:(_bkMain()?null:EVENTS.filter(isMain)[0]);
     if(tg&&(!CUR_EVT||CUR_EVT.evtId!==tg.evtId)&&typeof switchEvent==="function"){ o._sw=1; _bkEsgLoading("📡 "+(tg.nm||"")+" 정산서로 바꾸는 중…"); Promise.resolve(switchEvent(tg.evtId)).catch(function(){}).then(function(){ try{ _bkEsgApply(o,pop); }catch(e){ _bkEsgLoading("결재 화면 오류: "+(e&&e.message||e),true); } }); return; }
   }
@@ -15463,7 +15465,7 @@ function _bkDocPrint(html,orient,title){
 function _bkDocXlsx(html,name){ window._bkXlsxHtml=html; window._bkXlsxName=name; return _bkReportXlsx(); }
 
 // 🎪 사업별(행사) 결산 — 행사별 세입(Inc·Dpst)·세출(ExpBG 예산 / Purs 집행). 결제일 있는 구매만 집행
-function _bkEvtList(Y){ return (typeof EVENTS!=="undefined"&&EVENTS||[]).filter(function(e){ return e && e.evtId && !/청년회/.test(e.nm||"") && (!e.yr||String(e.yr)===String(Y)); }); }   // 청년회 자체(회원·통장) 행사는 빼고
+function _bkEvtList(Y){ return (typeof EVENTS!=="undefined"&&EVENTS||[]).filter(function(e){ return e && e.evtId && !_isMainNm(e.nm) && (!e.yr||String(e.yr)===String(Y)); }); }   // 청년회 자체(회원·통장) 행사는 빼고
 function _bkEvtSettle(ev, D){
   var arr=function(x){ return Array.isArray(x)?x.filter(Boolean):Object.keys(x||{}).map(function(k){ return x[k]; }).filter(Boolean); };
   var Inc=arr(D.Inc), Dp=arr(D.Dpst), BG=arr(D.ExpBG), P=arr(D.Purs);
@@ -15506,7 +15508,7 @@ function _bkEvtGuessBig(ev, bigs){
 async function _bkEvtLoadAll(ids){ var out={}; for(var i=0;i<ids.length;i++){ try{ out[ids[i]]=(await fbDb.ref('/evtData/'+ids[i]).once('value')).val()||{}; }catch(e){ out[ids[i]]={}; } } return out; }
 // ── 🎪 사업별(행사) 결산 화면 — 행사 하나 골라 세입·세출 + 같은 이름 전년도 행사와 항목별 비교 ──
 var BK_EVT="";
-function _bkEvtAll(){ return (typeof EVENTS!=="undefined"&&EVENTS||[]).filter(function(e){ return e&&e.evtId&&!/청년회/.test(e.nm||""); }).sort(function(a,b){ return String(b.yr||"").localeCompare(String(a.yr||"")) || String(a.nm).localeCompare(String(b.nm)); }); }
+function _bkEvtAll(){ return (typeof EVENTS!=="undefined"&&EVENTS||[]).filter(function(e){ return e&&e.evtId&&!_isMainNm(e.nm); }).sort(function(a,b){ return String(b.yr||"").localeCompare(String(a.yr||"")) || String(a.nm).localeCompare(String(b.nm)); }); }
 // 행사 이름 표시: 명목(타이틀)이 있으면 「명목 — 사업명」
 function _evtNm(e){ return e?((e.grp?e.grp+" — ":"")+(e.nm||e.evtId||"")):""; }
 // 전년 비교용 이름: 명목이 있으면 명목끼리 (활력사업 2026 장수사진 ↔ 2027 미정)
