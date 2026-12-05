@@ -5,7 +5,10 @@
 //   시스템마다 기본색: theme.js 앞에서 var TH_BASE = {c1,c2,bar,accent,label,ph} (없으면 한솔 갈색)
 // ============================================================================
 var TH_B = Object.assign({ c1: "#7c4a21", c2: "#3b220e", bar: "#5b3416", accent: "#7c4a21", label: "🏗️ 기본 (갈색 건축 무늬)", ph: "예: 정직한 시공, 믿을 수 있는 한솔건축", sky: true }, typeof TH_BASE !== "undefined" ? TH_BASE : {});
-var TH_KEY = (typeof SEC_SYS !== "undefined" && SEC_SYS && SEC_SYS !== "hansol") ? "th_" + SEC_SYS : "hs_theme";   // 같은 주소(github.io)라 시스템마다 따로
+// 단체별 로그인 화면: 주소 뒤 ?g=단체 → /main/PubThemes/{단체} (없으면 기본 화면 + 제목만 단체 이름) · 기본 = /main/PubTheme
+var TH_G = (typeof window !== "undefined" && window.TH_G) || "";
+var TH_KEY = ((typeof SEC_SYS !== "undefined" && SEC_SYS && SEC_SYS !== "hansol") ? "th_" + SEC_SYS : "hs_theme") + (TH_G ? "__" + TH_G : "");
+function _thPath(g){ return g ? "/main/PubThemes/" + g : "/main/PubTheme"; }   // 같은 주소(github.io)라 시스템마다 따로
 var TH_DEF = { mode: "base", c1: TH_B.c1, c2: TH_B.c2, pat: true, photo: "", dim: 35, slogan: "", bar: "", title: "", sub: "", box: "", pt: "", boxOp: 100 };
 (function(){ var st = document.createElement("style"); st.textContent = ":root{--thGrid:var(--hsGrid,url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2724%27%20height=%2724%27%3E%3Ccircle%20cx=%272%27%20cy=%272%27%20r=%271.3%27%20fill=%27rgba%28255,255,255,.14%29%27/%3E%3C/svg%3E));--thSky:var(--hsSky,none)}"; document.head.appendChild(st); })();
 var TH = null, TH_ED = null;
@@ -87,7 +90,7 @@ function _thApply(t){
 // 기억하기 — 4개 시스템이 같은 주소(github.io)라 저장공간(약 5MB)을 같이 씀
 //   ① 예전 방식으로 사진까지 넣어 둔 설정은 사진만 빼서 자리 만들기 ② 그래도 모자라면 작은 사진으로
 function _thStoreCss(css, t){
-  ["hs_theme", "th_bsp", "th_dano", "th_gamun"].forEach(function(k){
+  ["hs_theme", "th_bsp", "th_dano", "th_gamun", "th_chongmu"].forEach(function(k){
     try { var j = localStorage.getItem(k); if(j && j.length > 20000){ var o = JSON.parse(j); o.photo = ""; localStorage.setItem(k, JSON.stringify(o)); } } catch(e){}
   });
   // 배경 대표색 (몇 글자) — 사진을 못 기억할 만큼 저장공간이 꽉 차도 파란색 대신 이 색이 먼저 보이게
@@ -135,8 +138,9 @@ var TH_PEND = null;
   } catch(e){}
   function load(){
     if(typeof fbDb === "undefined") return;
-    fbDb.ref("/main/PubTheme").once("value").then(function(s){
-      TH = _thNorm(s.val()); _thApply(TH); _thCache(TH);
+    fbDb.ref(_thPath(TH_G)).once("value").then(function(s){
+      var v = s.val(); if(!v && TH_G) v = { title: TH_G };   // 아직 안 꾸민 단체 → 기본 화면에 단체 이름만
+      TH = _thNorm(v); _thApply(TH); _thCache(TH);
     }).catch(function(){});
   }
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", load); else load();
@@ -158,11 +162,44 @@ function _thStoreInfo(){
   } catch(e){ return '<div style="margin-top:8px;font-size:12px;color:#b91c1c">⚠️ 이 기기 저장공간을 못 읽었어요: ' + esc(e.message || e) + '</div>'; }
 }
 // ── 설정 화면 ──
+// 🏷 단체별 화면 — TH_EDG = 지금 꾸미는 단체 ("" = 기본), 단체 목록 /main/PubGrp/{단체} = {at}
+var TH_EDG = null, TH_GRPS = null;
+function _thLink(g){ var u = location.origin + location.pathname; return g ? u + "?g=" + encodeURIComponent(g) : u; }
+function _thGrpBar(){
+  if(TH_GRPS === null){ TH_GRPS = {}; fbDb.ref("/main/PubGrp").once("value").then(function(s){ TH_GRPS = s.val() || {}; if(CTAB === "theme") draw(); }).catch(function(){}); }
+  var cur = TH_EDG || "", b = function(g, lb){ var on = cur === g; return '<button class="btn" style="background:' + (on ? "#1d4ed8" : "#e2e8f0") + ';color:' + (on ? "#fff" : "#0f172a") + ';font-weight:800" onclick="thGrp(\'' + esc(g).replace(/'/g, "\\'") + '\')">' + lb + '</button>'; };
+  var h = '<div class="card" style="margin-bottom:10px;border:2px solid #93c5fd"><div style="font-weight:800;margin-bottom:6px">🏷 어느 단체 처음 화면을 꾸밀까요? <span class="mut" style="font-weight:400;font-size:12px">단체마다 사진·제목이 따로 — 단체 사람들에겐 그 단체 링크를 보내 주세요</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">';
+  h += b("", "기본 (" + esc(typeof SYS_PARENT !== "undefined" ? SYS_PARENT : "메인") + ")");
+  Object.keys(TH_GRPS || {}).sort().forEach(function(g){ h += b(g, "🏷 " + esc(g)); });
+  h += '<button class="btn" style="background:#15803d;color:#fff;font-weight:800" onclick="thGrpAdd()">＋ 단체 화면 추가</button>';
+  if(cur) h += '<button class="btn" style="background:#b91c1c;color:#fff;font-weight:800" onclick="thGrpDel()">🗑 이 단체 화면 지우기</button>';
+  h += '</div><div style="margin-top:8px;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">🔗 <b>' + (cur ? esc(cur) + ' 링크' : '기본 링크') + '</b> <input readonly value="' + esc(_thLink(cur)) + '" onclick="this.select()" style="flex:1;min-width:220px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px"><button class="btn" style="background:#334155;color:#fff;font-weight:800" onclick="navigator.clipboard.writeText(\'' + esc(_thLink(cur)).replace(/'/g, "\\'") + '\').then(function(){toast(\'🔗 링크 복사했어요 — 카톡에 붙여 보내 주세요\')})">📋 복사</button></div></div>';
+  return h;
+}
+function thGrp(g){
+  TH_EDG = g || "";
+  if(TH_EDG === (TH_G || "")){ TH_ED = _thNorm(TH); draw(); return; }
+  showLoading("불러오는 중...");
+  fbDb.ref(_thPath(TH_EDG)).once("value").then(function(s){ hideLoading(); TH_ED = _thNorm(s.val() || (TH_EDG ? { title: TH_EDG } : {})); draw(); })
+    .catch(function(e){ hideLoading(); toast("불러오기 실패: " + e.message, true); });
+}
+function thGrpAdd(){
+  var v = prompt("단체 이름 (링크 뒤에 붙어요 · 예: 해동리부녀회)"); if(v === null) return;
+  v = String(v).trim().replace(/[.#$\[\]\/]/g, "_").slice(0, 40); if(!v) return;
+  fbDb.ref("/main/PubGrp/" + v).set({ at: new Date().toISOString() }).then(function(){ TH_GRPS = TH_GRPS || {}; TH_GRPS[v] = { at: 1 }; TH_EDG = v; TH_ED = _thNorm({ title: v }); draw(); toast("🏷 「" + v + "」 화면 만들었어요 — 꾸미고 💾 저장 후 링크를 보내 주세요"); })
+    .catch(function(e){ toast("추가 실패: " + e.message, true); });
+}
+function thGrpDel(){
+  var g = TH_EDG; if(!g || !confirm("「" + g + "」 처음 화면 꾸밈을 지울까요?\n(단체 자료·계정은 그대로 — 링크로 열면 기본 화면에 이름만 보여요)")) return;
+  Promise.all([fbDb.ref("/main/PubGrp/" + g).remove(), fbDb.ref("/main/PubThemes/" + g).remove()]).then(function(){ delete TH_GRPS[g]; TH_EDG = ""; TH_ED = _thNorm(TH_G ? null : TH); thGrp(""); toast("🗑 지웠어요"); })
+    .catch(function(e){ toast("지우기 실패: " + e.message, true); });
+}
 function dTheme(){
+  if(TH_EDG === null) TH_EDG = TH_G || "";
   if(!TH_ED) TH_ED = _thNorm(TH);
   var t = TH_ED, B = function(bg, label, on, ex){ return '<button class="btn" style="background:' + bg + ';color:#fff;' + (ex || "") + '" onclick="' + on + '">' + label + '</button>'; };
   var R = function(v, label){ return '<label style="display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border:2px solid ' + (t.mode === v ? TH_B.accent : "#e5e7eb") + ';border-radius:8px;cursor:pointer;background:' + (t.mode === v ? "#f8fafc" : "#fff") + ';font-weight:700"><input type="radio" name="thMode" ' + (t.mode === v ? "checked" : "") + ' onchange="TH_ED.mode=\'' + v + '\';draw()"> ' + label + '</label>'; };
-  var h = '<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><strong style="font-size:18px">🎨 화면 꾸미기</strong>';
+  var h = _thGrpBar() + '<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><strong style="font-size:18px">🎨 화면 꾸미기' + (TH_EDG ? ' <span style="color:#1d4ed8">— 🏷 ' + esc(TH_EDG) + '</span>' : '') + '</strong>';
   h += '<div style="display:flex;gap:6px">' + B("#16a34a", "💾 저장 (모두에게 적용)", "thSave()") + B("#475569", "↺ 처음 색으로", "thReset()") + '</div></div>';
   h += '<div class="mut" style="font-size:12.5px;margin-top:4px">로그인 화면 배경 · 문구 · 상단바 색을 바꿔요. 저장하면 이 시스템을 여는 모든 사람에게 보여요.</div>' + _thStoreInfo() + '</div>';
   h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px">';
@@ -301,10 +338,12 @@ function thSave(){
   if(t.mode === "photo" && !t.photo) return toast("사진을 먼저 골라 주세요", true);
   if(t.mode !== "photo") t.photo = "";   // 안 쓰는 사진은 지워서 가볍게
   showLoading("저장 중...");
-  fbDb.ref("/main/PubTheme").set(t).then(function(){
-    hideLoading(); TH = t; TH_ED = _thNorm(t); _thApply(t);
-    _thCache(t);
-    toast("🎨 저장했어요 — 모두에게 적용돼요"); draw();
+  var g = TH_EDG || "", mine = g === (TH_G || "");
+  var jobs = [fbDb.ref(_thPath(g)).set(t)]; if(g) jobs.push(fbDb.ref("/main/PubGrp/" + g).set({ at: new Date().toISOString() }));
+  Promise.all(jobs).then(function(){
+    hideLoading(); TH_ED = _thNorm(t);
+    if(mine){ TH = t; _thApply(t); _thCache(t); }   // 지금 이 화면이 그 단체일 때만 바로 바꿈
+    toast(g ? "🎨 「" + g + "」 화면 저장 — 그 단체 링크로 열면 보여요" : "🎨 저장했어요 — 기본 링크로 여는 모두에게 적용돼요"); draw();
   }).catch(function(e){ hideLoading(); toast("저장 실패: " + e.message, true); });
 }
 // 🖼 사진 보관함 — /phData/_theme/{id} = {thumb, nm, at} (목록용 작은 그림) · /phData/_themeFull/{id} = 큰 사진
