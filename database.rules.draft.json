@@ -98,6 +98,21 @@
           "$row": {
             ".write": "$node.beginsWith('Mod_') && !data.exists() && newData.hasChildren()"
           }
+        },
+        "JokguPub": {
+          ".read": true
+        },
+        "Jokgu": {
+          "games": {
+            "$g": {
+              ".write": "!data.exists() && newData.child('pub').val() === true && newData.child('dt').isString() && (newData.child('win').val() === 'a' || newData.child('win').val() === 'b')"
+            }
+          },
+          "mems": {
+            "$m": {
+              ".write": "!data.exists() && newData.child('guest').val() === true && newData.child('nm').isString() && newData.child('nm').val().length <= 20"
+            }
+          }
         }
       }
     },
