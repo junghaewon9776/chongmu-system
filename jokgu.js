@@ -19,9 +19,9 @@ function _jgLoad(){
   JG.evt = CUR_EVT.evtId; JG.d = null; JG.ref = fbDb.ref(_jgPath());
   JG.ref.on("value", function(s){ JG.d = s.val() || {}; if(CTAB === "jokgu") draw(); }, function(e){ JG.d = {}; toast("족구 기록을 못 읽었어요: " + e.message, true); });
   // 이 기기에 기억해 둔 오늘 판
-  try { var sv = JSON.parse(localStorage.getItem("chongmu_jg_" + JG.evt) || "{}"); JG_DT = sv.dt === today() ? sv.dt : today(); JG_PRES = sv.dt === today() ? (sv.p || {}) : {}; JG_A = sv.dt === today() ? (sv.a || []) : []; JG_B = sv.dt === today() ? (sv.b || []) : []; } catch(e){ JG_DT = today(); JG_PRES = {}; JG_A = []; JG_B = []; }
+  try { var sv = JSON.parse(localStorage.getItem("chongmu_jg_" + JG.evt) || "{}"); JG_DT = sv.dt === today() ? sv.dt : today(); JG_PRES = sv.dt === today() ? (sv.p || {}) : {}; JG_A = sv.dt === today() ? (sv.a || []) : []; JG_B = sv.dt === today() ? (sv.b || []) : []; JG_LIVE = sv.live || null; if(sv.tgt) JG_TGT = sv.tgt; JG_DEUCE = !!sv.deuce; } catch(e){ JG_DT = today(); JG_PRES = {}; JG_A = []; JG_B = []; }
 }
-function _jgKeep(){ try { localStorage.setItem("chongmu_jg_" + JG.evt, JSON.stringify({ dt: JG_DT, p: JG_PRES, a: JG_A, b: JG_B })); } catch(e){} }
+function _jgKeep(){ try { localStorage.setItem("chongmu_jg_" + JG.evt, JSON.stringify({ dt: JG_DT, p: JG_PRES, a: JG_A, b: JG_B, live: JG_LIVE, tgt: JG_TGT, deuce: JG_DEUCE })); } catch(e){} }
 function _jgArr(o){ return Object.keys(o || {}).map(function(k){ return Object.assign({ _k: k }, o[k]); }); }
 function _jgMems(all){ return _jgArr((JG.d || {}).mems).filter(function(m){ return all || !m.gone; }).sort(function(a, b){ return (!!a.guest - !!b.guest) || ((a.ord || 999) - (b.ord || 999)) || String(a.nm).localeCompare(String(b.nm)); }); }
 function _jgNm(k){ var m = ((JG.d || {}).mems || {})[k]; return m ? m.nm + (m.guest ? "(손님)" : "") : "?"; }
@@ -49,6 +49,7 @@ function dJokgu(){
   var h = '<div class="card" style="padding:12px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px"><b style="font-size:17px;flex:1;min-width:150px">⚽ ' + esc(CUR_EVT.nm || "족구") + ' 기록</b>'
     + tb("today", "🏐 오늘 경기") + tb("stat", "📊 사람별") + tb("log", "📒 경기 기록") + tb("mem", "👥 회원") + '</div>';
   if(!_jgMems().length && JG_TAB !== "mem") h += '<div style="background:#fff7ed;border:2px solid #fdba74;border-radius:10px;padding:12px;margin-bottom:10px;font-size:14px">먼저 <b>👥 회원</b>에서 회원 이름을 넣어 주세요. 손님은 경기 날 바로 추가할 수 있어요.</div>';
+  if(JG_LIVE && JG_TAB === "today") return h + _jgScoreView() + '</div>';
   if(JG_TAB === "stat") h += _jgStatView(); else if(JG_TAB === "log") h += _jgLogView(); else if(JG_TAB === "mem") h += _jgMemView(); else h += _jgTodayView();
   return h + '</div>';
 }
@@ -57,24 +58,28 @@ function dJokgu(){
 function _jgTodayView(){
   var M = _jgMems(), S = _jgStats("all"), fee = _jgFee();
   var inA = function(k){ return JG_A.indexOf(k) >= 0; }, inB = function(k){ return JG_B.indexOf(k) >= 0; };
-  var h = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:14px"><b>📅</b><input type="date" value="' + esc(JG_DT) + '" onchange="JG_DT=this.value;_jgKeep();draw()" style="padding:5px;font-weight:700"> <span class="mut" style="font-size:12px">진 팀 회원 1명당 ' + fm(fee) + '원 · 손님은 안 내요</span></div>';
+  var h = _jgDoneBox() + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:14px"><b>📅</b><input type="date" value="' + esc(JG_DT) + '" onchange="JG_DT=this.value;_jgKeep();draw()" style="padding:5px;font-weight:700"> <span class="mut" style="font-size:12px">진 팀 회원 1명당 ' + fm(fee) + '원 · 손님은 안 내요</span></div>';
   // 지금 팀
   var team = function(L, nm, col, bg){ return '<div style="flex:1;min-width:140px;border:3px solid ' + col + ';border-radius:10px;padding:8px;background:' + bg + '"><div style="font-weight:900;color:' + col + ';margin-bottom:4px">' + nm + ' <span style="font-size:12px">' + L.length + '명</span></div>'
-    + (L.length ? L.map(function(k){ var s = S[k]; return '<div style="font-size:15px;font-weight:800;padding:2px 0">' + esc(_jgNm(k)) + ' <span style="font-size:11px;color:#475569;font-weight:600">' + (s && s.n ? Math.round(_jgRate(s) * 100) + '%' : '') + '</span></div>'; }).join('') : '<div class="mut" style="font-size:12px">아래에서 사람을 눌러 넣어요</div>') + '</div>'; };
+    + (L.length ? L.map(function(k){ var s = S[k], sw = JG_SWAP === k; return '<div style="display:flex;align-items:center;gap:4px;font-size:15px;font-weight:800;padding:2px 0' + (sw ? ';background:#fde68a;border-radius:6px' : '') + '"><span style="flex:1">' + esc(_jgNm(k)) + ' <span style="font-size:11px;color:#475569;font-weight:600">' + (s && s.n ? Math.round(_jgRate(s) * 100) + '%' : '') + '</span></span><button onclick="_jgSwapPick(\'' + k + '\')" title="이 사람만 바꾸기" style="border:1px solid #94a3b8;background:' + (sw ? '#f59e0b' : '#fff') + ';color:' + (sw ? '#fff' : '#334155') + ';border-radius:6px;font-size:12px;font-weight:800;padding:1px 6px;cursor:pointer">⇄</button></div>'; }).join('') : '<div class="mut" style="font-size:12px">아래에서 사람을 눌러 넣어요</div>') + '</div>'; };
   var nA = JG_A.length, nB = JG_B.length, ok = nA && nB && nA === nB;
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap">' + team(JG_A, "🔵 A팀", "#1d4ed8", "#eff6ff") + team(JG_B, "🔴 B팀", "#b91c1c", "#fef2f2") + '</div>';
   if(nA && nB && nA !== nB) h += '<div style="color:#b45309;font-weight:700;font-size:13px;margin-top:4px">⚠ 두 팀 인원이 달라요 (' + nA + ' : ' + nB + ')</div>';
-  h += '<div style="display:flex;gap:8px;margin:10px 0"><button class="btn" ' + (ok ? '' : 'disabled ') + 'style="flex:1;background:' + (ok ? "#1d4ed8" : "#94a3b8") + ';color:#fff;font-weight:900;font-size:16px;padding:12px" onclick="_jgWin(\'a\')">🔵 A팀 승</button><button class="btn" ' + (ok ? '' : 'disabled ') + 'style="flex:1;background:' + (ok ? "#b91c1c" : "#94a3b8") + ';color:#fff;font-weight:900;font-size:16px;padding:12px" onclick="_jgWin(\'b\')">🔴 B팀 승</button></div>';
+  var tb2 = function(v){ var on = Number(JG_TGT) === v; return '<button onclick="JG_TGT=' + v + ';_jgKeep();draw()" class="btn" style="background:' + (on ? "#0f172a" : "#e2e8f0") + ';color:' + (on ? "#fff" : "#0f172a") + ';font-weight:900">' + v + '점</button>'; };
+  h += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0 6px;font-size:14px"><b>몇 점?</b>' + tb2(15) + tb2(21) + '<input type="number" min="1" max="99" value="' + ([15, 21].indexOf(Number(JG_TGT)) < 0 ? esc(JG_TGT) : '') + '" placeholder="직접" oninput="JG_TGT=Number(this.value)||15;_jgKeep()" style="width:64px;padding:6px;font-weight:800"><label style="font-size:13px;cursor:pointer"><input type="checkbox" ' + (JG_DEUCE ? 'checked' : '') + ' onchange="JG_DEUCE=this.checked;_jgKeep()"> 듀스(2점 차)</label></div>';
+  h += '<button class="btn" ' + (ok ? '' : 'disabled ') + 'style="width:100%;background:' + (ok ? "#15803d" : "#94a3b8") + ';color:#fff;font-weight:900;font-size:18px;padding:13px;margin-bottom:6px" onclick="_jgStart()">▶ 경기 시작</button>';
+  h += '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;font-size:12px" class="mut">점수 없이 결과만: <button class="btn btn-s" ' + (ok ? '' : 'disabled ') + 'style="background:#1d4ed8;color:#fff;font-weight:800" onclick="_jgWin(\'a\')">A팀 승</button><button class="btn btn-s" ' + (ok ? '' : 'disabled ') + 'style="background:#b91c1c;color:#fff;font-weight:800" onclick="_jgWin(\'b\')">B팀 승</button></div>';
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="btn btn-s" style="background:#7c3aed;color:#fff;font-weight:800" onclick="_jgSplit(\'rand\')">🎲 랜덤 나누기</button><button class="btn btn-s" style="background:#0f766e;color:#fff;font-weight:800" onclick="_jgSplit(\'bal\')">⚖ 승률 맞춰 나누기</button><button class="btn btn-s" style="background:#334155;color:#fff;font-weight:800" onclick="_jgSwapAB()">↔ 팀 바꾸기</button><button class="btn btn-s" style="background:#64748b;color:#fff;font-weight:800" onclick="JG_A=[];JG_B=[];_jgKeep();draw()">비우기</button></div>';
   // 나온 사람 고르기: 한 번 누르면 나옴, 나온 사람 누르면 없음→A→B→빼기
-  h += '<div style="font-weight:800;font-size:14px;margin:6px 0 4px">오늘 나온 사람 <span class="mut" style="font-weight:600;font-size:12px">이름 누르기: 나옴 → A팀 → B팀 → 빼기</span></div><div style="display:flex;gap:6px;flex-wrap:wrap">';
+  h += JG_SWAP ? '<div style="font-weight:900;font-size:14px;margin:6px 0 4px;color:#b45309">⇄ 「' + esc(_jgNm(JG_SWAP)) + '」 대신 들어갈 사람을 누르세요 <button class="btn btn-s" style="background:#64748b;color:#fff" onclick="JG_SWAP=null;draw()">취소</button></div><div style="display:flex;gap:6px;flex-wrap:wrap">'
+    : '<div style="font-weight:800;font-size:14px;margin:6px 0 4px">오늘 나온 사람 <span class="mut" style="font-weight:600;font-size:12px">이름 누르기: 나옴 → A팀 → B팀 → 빼기 · 한 명만 바꿀 땐 팀 이름 옆 ⇄</span></div><div style="display:flex;gap:6px;flex-wrap:wrap">';
   M.forEach(function(m){ var k = m._k, p = !!JG_PRES[k], a = inA(k), b = inB(k);
     var bg = a ? "#1d4ed8" : b ? "#b91c1c" : p ? "#0f172a" : "#fff", co = (a || b || p) ? "#fff" : "#334155", bd = a ? "#1d4ed8" : b ? "#b91c1c" : p ? "#0f172a" : "#cbd5e1";
     h += '<button onclick="_jgTap(\'' + k + '\')" style="border:2px solid ' + bd + ';background:' + bg + ';color:' + co + ';border-radius:20px;padding:6px 12px;font-size:14px;font-weight:800;cursor:pointer">' + (a ? "🔵 " : b ? "🔴 " : p ? "✔ " : "") + esc(m.nm) + (m.guest ? ' <span style="font-size:11px;opacity:.8">손님</span>' : '') + '</button>'; });
   h += '<button onclick="_jgAddGuest()" style="border:2px dashed #94a3b8;background:#f8fafc;color:#334155;border-radius:20px;padding:6px 12px;font-size:14px;font-weight:800;cursor:pointer">＋ 손님</button></div>';
   // 오늘 결과
   var G = _jgGames().filter(function(g){ return g.dt === JG_DT; });
-  h += '<div style="display:flex;align-items:center;gap:6px;margin:16px 0 6px"><b style="font-size:15px;flex:1">📋 ' + esc(JG_DT) + ' 결과 (' + G.length + '게임)</b>' + (G.length ? '<button class="btn btn-s" style="background:#facc15;color:#111;font-weight:900" onclick="_jgCopyDay()">📋 카톡 복사</button>' : '') + '</div>';
+  h += '<div style="display:flex;align-items:center;gap:6px;margin:16px 0 6px"><b style="font-size:15px;flex:1">📋 ' + esc(JG_DT) + ' 결과 (' + G.length + '게임)</b>' + (G.length ? '<button class="btn btn-s" style="background:#facc15;color:#111;font-weight:900" onclick="_jgCopyDay()">📤 오늘 결과 카톡</button>' : '') + '</div>';
   if(!G.length) h += '<div class="mut" style="font-size:13px">아직 오늘 게임이 없어요</div>';
   G.slice().reverse().forEach(function(g){ h += _jgGameCard(g); });
   return h;
@@ -82,13 +87,14 @@ function _jgTodayView(){
 function _jgGameCard(g){
   var w = g.win, nmL = function(L, win){ return L.map(function(k){ return '<span style="font-weight:' + (win ? 900 : 600) + '">' + esc(_jgNm(k)) + '</span>'; }).join(' · '); };
   var pay = _jgPayers(g), f = Number(g.fee) || _jgFee();
-  var h = '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin-bottom:6px;background:#fff"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:14px">' + (g.no || "") + '게임</b><span style="font-size:13px;font-weight:800;color:' + (w === "a" ? "#1d4ed8" : "#b91c1c") + '">' + (w === "a" ? "🔵 A팀 승" : "🔴 B팀 승") + '</span><span style="flex:1"></span>'
+  var h = '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin-bottom:6px;background:#fff"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:14px">' + (g.no || "") + '게임</b><span style="font-size:13px;font-weight:800;color:' + (w === "a" ? "#1d4ed8" : "#b91c1c") + '">' + (w === "a" ? "🔵 A팀 승" : "🔴 B팀 승") + (g.sa != null ? ' ' + g.sa + ' : ' + g.sb : '') + '</span><span style="flex:1"></span><button class="btn btn-s" style="background:#facc15;color:#111" onclick="_jgShareGame(\'' + g._k + '\')" title="카톡 보내기">📤</button><button class="btn btn-s" style="background:#0f766e;color:#fff" onclick="_jgEdit(\'' + g._k + '\')">✏</button>'
     + '<button class="btn btn-s" style="background:#475569;color:#fff" onclick="_jgReuse(\'' + g._k + '\')" title="이 팀 그대로 다음 게임">↺ 이 팀으로</button><button class="btn btn-s" style="background:#b91c1c;color:#fff" onclick="_jgDel(\'' + g._k + '\')">🗑</button></div>';
   h += '<div style="font-size:13.5px;margin-top:3px;line-height:1.6"><span style="color:#1d4ed8;font-weight:800">A</span> ' + nmL(g.a || [], w === "a") + '<br><span style="color:#b91c1c;font-weight:800">B</span> ' + nmL(g.b || [], w === "b") + '</div>';
   if(pay.length) h += '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px;font-size:12.5px"><span class="mut">낼 돈 ' + fm(f) + '원 · 받으면 눌러요:</span>' + pay.map(function(k){ var pd = !!(g.paid || {})[k]; return '<button onclick="_jgPaid(\'' + g._k + '\',\'' + k + '\')" style="border:2px solid ' + (pd ? "#15803d" : "#dc2626") + ';background:' + (pd ? "#15803d" : "#fff") + ';color:' + (pd ? "#fff" : "#dc2626") + ';border-radius:14px;padding:3px 9px;font-size:12.5px;font-weight:800;cursor:pointer">' + (pd ? "✅ " : "") + esc(_jgNm(k)) + '</button>'; }).join('') + '</div>';
   return h + '</div>';
 }
 function _jgTap(k){
+  if(JG_SWAP) return _jgDoSwap(k);
   var a = JG_A.indexOf(k), b = JG_B.indexOf(k);
   if(a >= 0){ JG_A.splice(a, 1); JG_B.push(k); }
   else if(b >= 0){ JG_B.splice(b, 1); delete JG_PRES[k]; }
@@ -110,11 +116,11 @@ function _jgSplit(how){
   if(rest.length) toast("홀수라 " + rest.map(_jgNm).join(", ") + " 님은 이번 게임 쉬어요");
 }
 function _jgSwapAB(){ var t = JG_A; JG_A = JG_B; JG_B = t; _jgKeep(); draw(); }
-function _jgWin(w){
+function _jgWin(w, sc){
   if(!JG_A.length || JG_A.length !== JG_B.length) return toast("두 팀 인원을 맞춰 주세요", true);
   var G = _jgGames().filter(function(g){ return g.dt === JG_DT; }), no = G.reduce(function(m, g){ return Math.max(m, g.no || 0); }, 0) + 1;
-  var g = { dt: JG_DT, no: no, a: JG_A.slice(), b: JG_B.slice(), win: w, fee: _jgFee(), at: new Date().toISOString(), by: (typeof ME !== "undefined" && ME && ME.id) || "" };
-  JG.ref.child("games").push(g).then(function(){
+  var g = Object.assign({ dt: JG_DT, no: no, a: JG_A.slice(), b: JG_B.slice(), win: w, fee: _jgFee(), at: new Date().toISOString(), by: (typeof ME !== "undefined" && ME && ME.id) || "" }, sc || {});
+  var r = JG.ref.child("games").push(); r.set(JSON.parse(JSON.stringify(g))).then(function(){ JG_LIVE = null; JG_DONE = r.key; _jgKeep(); draw();
     var L = _jgLosers(g).filter(function(k){ return !_jgGuest(k); });
     toast(no + "게임 " + (w === "a" ? "A팀" : "B팀") + " 승 — " + (L.length ? L.map(_jgNm).join(", ") + " " + fm(g.fee) + "원씩" : "낼 사람 없음(손님)"));
   }).catch(function(e){ toast("저장 실패: " + e.message, true); });
@@ -125,9 +131,9 @@ function _jgPaid(gk, mk){ var g = ((JG.d || {}).games || {})[gk]; if(!g) return;
 function _jgAddGuest(){ var v = prompt("손님 이름 (같이 뛰지만 돈은 안 내요)"); if(!v || !v.trim()) return; var r = JG.ref.child("mems").push({ nm: v.trim(), guest: true, ord: 900 }); JG_PRES[r.key] = 1; _jgKeep(); }
 function _jgCopyDay(){
   var G = _jgGames().filter(function(g){ return g.dt === JG_DT; }), owe = {}, L = ["⚽ " + (CUR_EVT.nm || "족구") + " " + JG_DT + " 결과"];
-  G.forEach(function(g){ var los = _jgLosers(g); L.push(g.no + "게임 " + (g.win === "a" ? "A" : "B") + "팀 승 · 진팀 " + los.map(_jgNm).join(" ")); _jgPayers(g).forEach(function(k){ if(!(g.paid || {})[k]) owe[k] = (owe[k] || 0) + (Number(g.fee) || _jgFee()); }); });
+  G.forEach(function(g){ var los = _jgLosers(g); L.push(g.no + "게임 " + (g.win === "a" ? "A" : "B") + "팀 승" + (g.sa != null ? " " + g.sa + ":" + g.sb : "") + " · 진팀 " + los.map(_jgNm).join(" ")); _jgPayers(g).forEach(function(k){ if(!(g.paid || {})[k]) owe[k] = (owe[k] || 0) + (Number(g.fee) || _jgFee()); }); });
   var ks = Object.keys(owe); if(ks.length){ L.push(""); L.push("💰 오늘 낼 돈"); ks.forEach(function(k){ L.push(_jgNm(k) + " " + fm(owe[k]) + "원"); }); }
-  _jgCopy(L.join("\n"));
+  _jgShare(L.join("\n"));
 }
 function _jgCopy(t){ (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ toast("📋 복사했어요 — 카톡에 붙여 넣으세요"); }).catch(function(){ prompt("아래 글을 길게 눌러 복사하세요", t); }); }
 
@@ -206,3 +212,89 @@ function _jgAddMem(){
 function _jgRen(k){ var m = ((JG.d || {}).mems || {})[k]; if(!m) return; var v = prompt("이름 바꾸기", m.nm); if(!v || !v.trim()) return; JG.ref.child("mems/" + k + "/nm").set(v.trim()); }
 function _jgSetM(k, f, v){ JG.ref.child("mems/" + k + "/" + f).set(v ? true : null); }
 function _jgSetFee(){ var v = Number(String((document.getElementById("jgFee") || {}).value || "").replace(/,/g, "")); if(!(v >= 0)) return; JG.ref.child("cfg/fee").set(v).then(function(){ toast("💾 1명당 " + fm(v) + "원으로 저장 (다음 게임부터)"); }); }
+
+// ───── 🏐 점수판 ─────  JG_LIVE = {a, b, log:["a","b",…], tgt, deuce, t0}  (이 기기에 기억 — 새로고침해도 이어서)
+var JG_TGT = 15, JG_DEUCE = false, JG_LIVE = null, JG_DONE = null, JG_SWAP = null;
+function _jgLiveEnd(L){ if(!L) return ""; var a = L.a, b = L.b, t = L.tgt; if(a >= t && (!L.deuce || a - b >= 2)) return "a"; if(b >= t && (!L.deuce || b - a >= 2)) return "b"; return ""; }
+function _jgStart(){
+  if(!JG_A.length || JG_A.length !== JG_B.length) return toast("두 팀 인원을 맞춰 주세요", true);
+  var t = Number(JG_TGT) || 15; if(t < 1 || t > 99) return toast("점수를 1~99 사이로 정해 주세요", true);
+  JG_LIVE = { a: 0, b: 0, log: [], tgt: t, deuce: !!JG_DEUCE, t0: new Date().toISOString() }; JG_DONE = null; JG_SWAP = null; _jgKeep(); draw();
+}
+function _jgPt(s){ if(!JG_LIVE || _jgLiveEnd(JG_LIVE)) return; JG_LIVE[s]++; JG_LIVE.log.push(s); _jgKeep(); draw(); try { navigator.vibrate && navigator.vibrate(30); } catch(e){} }
+function _jgUndo(){ if(!JG_LIVE || !JG_LIVE.log.length) return; var s = JG_LIVE.log.pop(); JG_LIVE[s] = Math.max(0, JG_LIVE[s] - 1); _jgKeep(); draw(); }
+function _jgCancel(){ if(!JG_LIVE) return; if((JG_LIVE.a || JG_LIVE.b) && !confirm("이 경기를 취소할까요? (점수 기록 안 남아요)")) return; JG_LIVE = null; _jgKeep(); draw(); }
+function _jgFinish(force){
+  var L = JG_LIVE; if(!L) return; var w = _jgLiveEnd(L) || force;
+  if(!w){ if(L.a === L.b) return toast("동점이라 끝낼 수 없어요", true); w = L.a > L.b ? "a" : "b"; if(!confirm("아직 " + L.tgt + "점 전이에요. " + L.a + " : " + L.b + " 로 " + (w === "a" ? "A" : "B") + "팀 승으로 끝낼까요?")) return; }
+  _jgWin(w, { sa: L.a, sb: L.b, tgt: L.tgt, deuce: L.deuce, t0: L.t0 });
+}
+function _jgScoreView(){
+  var L = JG_LIVE, end = _jgLiveEnd(L);
+  var half = function(s, nm, col, dark){ var won = end === s, lost = end && end !== s, T = s === "a" ? JG_A : JG_B;
+    return '<div onclick="_jgPt(\'' + s + '\')" style="flex:1;min-height:42vh;border-radius:14px;background:' + (lost ? "#94a3b8" : col) + ';color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;padding:8px;position:relative' + (won ? ';box-shadow:0 0 0 5px #facc15' : '') + '">'
+      + '<div style="font-size:18px;font-weight:900">' + nm + (won ? ' 🏆' : '') + '</div>'
+      + '<div style="font-size:min(30vw,150px);font-weight:900;line-height:1;margin:6px 0;font-variant-numeric:tabular-nums">' + L[s] + '</div>'
+      + '<div style="font-size:13px;font-weight:700;text-align:center;line-height:1.5;opacity:.95">' + T.map(function(k){ return esc(_jgNm(k)); }).join(' · ') + '</div>'
+      + (end ? '' : '<div style="position:absolute;bottom:6px;font-size:11px;opacity:.75">누르면 +1</div>') + '</div>'; };
+  var h = '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><b style="flex:1;font-size:15px">🏐 ' + L.tgt + '점 경기' + (L.deuce ? ' · 듀스(2점 차)' : '') + '</b><button class="btn btn-s" style="background:#64748b;color:#fff;font-weight:800" onclick="_jgCancel()">✕ 경기 취소</button></div>';
+  h += '<div style="display:flex;gap:8px">' + half("a", "🔵 A팀", "#1d4ed8") + half("b", "🔴 B팀", "#b91c1c") + '</div>';
+  if(end) h += '<div style="margin-top:10px;background:#fef9c3;border:3px solid #facc15;border-radius:12px;padding:12px;text-align:center"><div style="font-size:20px;font-weight:900">🏆 ' + (end === "a" ? "A" : "B") + '팀 승리! ' + L.a + ' : ' + L.b + '</div><div style="font-size:13px;margin:4px 0 8px">진 팀: ' + (end === "a" ? JG_B : JG_A).map(_jgNm).join(", ") + '</div>'
+    + '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" style="background:#15803d;color:#fff;font-weight:900;font-size:16px;padding:10px 18px" onclick="_jgFinish()">✅ 경기 끝 · 저장</button><button class="btn" style="background:#475569;color:#fff;font-weight:800" onclick="_jgUndo()">↩ 마지막 점수 취소</button></div></div>';
+  else h += '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1;background:#334155;color:#fff;font-weight:900;font-size:15px;padding:10px" onclick="_jgUndo()" ' + (L.log.length ? '' : 'disabled') + '>↩ 점수 되돌리기</button><button class="btn" style="background:#7c3aed;color:#fff;font-weight:800" onclick="_jgFinish()">✋ 여기서 끝내기</button></div>';
+  if(L.log.length) h += '<div class="mut" style="font-size:11.5px;margin-top:6px;word-break:break-all">점수 흐름: ' + L.log.map(function(s){ return s === "a" ? "A" : "B"; }).join(" ") + '</div>';
+  return h;
+}
+// 끝난 경기 → 공유·다음 경기
+function _jgDoneBox(){
+  var g = JG_DONE && ((JG.d || {}).games || {})[JG_DONE]; if(!g) return '';
+  g = Object.assign({ _k: JG_DONE }, g);
+  return '<div style="background:#f0fdf4;border:3px solid #22c55e;border-radius:12px;padding:10px;margin-bottom:10px"><div style="font-weight:900;font-size:16px">✅ ' + g.no + '게임 저장 — ' + (g.win === "a" ? "🔵 A" : "🔴 B") + '팀 승' + (g.sa != null ? ' ' + g.sa + ' : ' + g.sb : '') + '</div><div style="font-size:13px;margin:3px 0 8px">벌금: ' + (_jgPayers(g).length ? _jgPayers(g).map(_jgNm).join(", ") + ' ' + fm(Number(g.fee) || _jgFee()) + '원씩' : '없음 (손님)') + '</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" style="background:#facc15;color:#111;font-weight:900" onclick="_jgShareGame(\'' + g._k + '\')">📤 카톡으로 보내기</button><button class="btn" style="background:#1d4ed8;color:#fff;font-weight:900" onclick="_jgStart()">▶ 같은 팀 다음 경기</button><button class="btn" style="background:#64748b;color:#fff;font-weight:800" onclick="JG_DONE=null;draw()">팀 바꾸고 하기</button></div></div>';
+}
+function _jgGameText(g){
+  var t = "⚽ " + (CUR_EVT.nm || "족구") + " " + g.dt + " " + g.no + "게임\n" + (g.win === "a" ? "🔵 A팀 승" : "🔴 B팀 승") + (g.sa != null ? " " + g.sa + " : " + g.sb + (g.tgt ? " (" + g.tgt + "점)" : "") : "")
+    + "\nA " + (g.a || []).map(_jgNm).join(" ") + "\nB " + (g.b || []).map(_jgNm).join(" ");
+  var p = _jgPayers(g); if(p.length) t += "\n💰 진팀 벌금 " + fm(Number(g.fee) || _jgFee()) + "원씩: " + p.map(_jgNm).join(" ");
+  return t;
+}
+function _jgShareGame(k){ var g = ((JG.d || {}).games || {})[k]; if(g) _jgShare(_jgGameText(Object.assign({ _k: k }, g))); }
+// 폰: 공유 창(카톡 고르기) · 컴퓨터: 복사
+function _jgShare(t){ if(navigator.share){ navigator.share({ text: t }).catch(function(e){ if(e && e.name !== "AbortError") _jgCopy(t); }); } else _jgCopy(t); }
+// 한 명 바꾸기: 팀 이름 옆 ⇄ → 아래에서 바꿀 사람 누르기
+function _jgSwapPick(k){ JG_SWAP = JG_SWAP === k ? null : k; draw(); }
+function _jgDoSwap(k){
+  var s = JG_SWAP; JG_SWAP = null; if(!s || s === k){ draw(); return; }
+  var ia = JG_A.indexOf(s), ib = JG_B.indexOf(s), ja = JG_A.indexOf(k), jb = JG_B.indexOf(k);
+  var T = ia >= 0 ? JG_A : JG_B, i = ia >= 0 ? ia : ib;
+  if(ja >= 0){ JG_A[ja] = s; } else if(jb >= 0){ JG_B[jb] = s; } else { delete JG_PRES[s]; JG_PRES[s] = 1; }
+  T[i] = k; JG_PRES[k] = 1; _jgKeep(); draw(); toast("⇄ " + _jgNm(s) + " ↔ " + _jgNm(k));
+}
+
+// ───── ✏ 경기 기록 고치기 (사람·승패·점수·날짜) ─────
+function _jgEdit(k){
+  var g = ((JG.d || {}).games || {})[k]; if(!g) return;
+  var M = _jgMems(true), opt = function(sel){ return '<option value="">— 빼기 —</option>' + M.map(function(m){ return '<option value="' + m._k + '"' + (m._k === sel ? ' selected' : '') + '>' + esc(m.nm) + (m.guest ? ' (손님)' : '') + (m.gone ? ' (그만둠)' : '') + '</option>'; }).join(''); };
+  var col = function(s, L, c){ var x = '<div style="flex:1;min-width:140px"><div style="font-weight:900;color:' + c + ';margin-bottom:4px">' + (s === "a" ? "🔵 A팀" : "🔴 B팀") + '</div>'; for(var i = 0; i < Math.max(4, L.length); i++) x += '<select class="jgE_' + s + '" style="width:100%;padding:6px;margin-bottom:4px;font-size:14px">' + opt(L[i] || "") + '</select>'; return x + '</div>'; };
+  var o = document.createElement("div"); o.id = "jgEditBox";
+  o.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:10px";
+  o.innerHTML = '<div style="background:#fff;border-radius:12px;padding:14px;width:min(460px,100%);max-height:92vh;overflow:auto"><div style="font-weight:900;font-size:16px;margin-bottom:8px">✏ ' + esc(g.dt) + ' ' + (g.no || "") + '게임 고치기</div>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap">' + col("a", g.a || [], "#1d4ed8") + col("b", g.b || [], "#b91c1c") + '</div>'
+    + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px"><b>이긴 팀</b><label><input type="radio" name="jgEw" value="a"' + (g.win === "a" ? " checked" : "") + '> A</label><label><input type="radio" name="jgEw" value="b"' + (g.win === "b" ? " checked" : "") + '> B</label>'
+    + '<b style="margin-left:8px">점수</b><input id="jgEsa" type="number" value="' + (g.sa != null ? g.sa : "") + '" style="width:56px;padding:5px"> : <input id="jgEsb" type="number" value="' + (g.sb != null ? g.sb : "") + '" style="width:56px;padding:5px"></div>'
+    + '<div style="margin-top:8px;font-size:14px"><b>날짜</b> <input id="jgEdt" type="date" value="' + esc(g.dt) + '" style="padding:5px"></div>'
+    + '<div class="mut" style="font-size:12px;margin-top:6px">이름을 잘못 넣었으면 고르고 저장 — 벌금도 바뀐 사람으로 다시 셈해요 (이미 「냈음」 한 건 같은 사람이면 그대로)</div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" style="background:#64748b;color:#fff;font-weight:800" onclick="document.getElementById(\'jgEditBox\').remove()">닫기</button><button class="btn" style="background:#1d4ed8;color:#fff;font-weight:900" onclick="_jgEditSave(\'' + k + '\')">💾 저장</button></div></div>';
+  document.body.appendChild(o);
+}
+function _jgEditSave(k){
+  var g = ((JG.d || {}).games || {})[k]; if(!g) return;
+  var pick = function(s){ var L = []; document.querySelectorAll(".jgE_" + s).forEach(function(e){ if(e.value && L.indexOf(e.value) < 0) L.push(e.value); }); return L; };
+  var a = pick("a"), b = pick("b"), wEl = document.querySelector('input[name="jgEw"]:checked'), w = wEl ? wEl.value : g.win;
+  if(!a.length || !b.length) return toast("두 팀에 한 명 이상씩 있어야 해요", true);
+  if(a.some(function(x){ return b.indexOf(x) >= 0; })) return toast("같은 사람이 두 팀에 다 있어요", true);
+  var sa = document.getElementById("jgEsa").value, sb = document.getElementById("jgEsb").value, dt = document.getElementById("jgEdt").value || g.dt;
+  var ng = Object.assign({}, g, { a: a, b: b, win: w, dt: dt, sa: sa === "" ? null : Number(sa), sb: sb === "" ? null : Number(sb), edited: new Date().toISOString() });
+  var keep = {}; _jgPayers(ng).forEach(function(x){ if((g.paid || {})[x]) keep[x] = true; }); ng.paid = Object.keys(keep).length ? keep : null;
+  JG.ref.child("games/" + k).set(JSON.parse(JSON.stringify(ng))).then(function(){ var e = document.getElementById("jgEditBox"); if(e) e.remove(); toast("💾 고쳤어요"); }).catch(function(e){ toast("저장 실패: " + e.message, true); });
+}
