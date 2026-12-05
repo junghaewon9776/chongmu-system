@@ -1,13 +1,12 @@
 // Firebase 설정 - 총무시스템
 const firebaseConfig = {
-  // ⚠ 총무시스템 Firebase 프로젝트 값으로 채우기 (콘솔 › 프로젝트 설정 › 내 앱)
-  apiKey: "",
-  authDomain: "",
-  databaseURL: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyBxFVqdwOFaDUFYdwUroE7-aBa44n5-obE",
+  authDomain: "gongsa-management.firebaseapp.com",
+  databaseURL: "https://gongsa-management-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "gongsa-management",   // 옛 공사관리 시험판 프로젝트 — 이름만 「총무시스템」으로 바꿔 씀 (ID는 못 바꿈)
+  storageBucket: "gongsa-management.firebasestorage.app",
+  messagingSenderId: "817137757689",
+  appId: "1:817137757689:web:316481535ed6c6892b2128"
 };
 
 firebase.initializeApp(firebaseConfig);
